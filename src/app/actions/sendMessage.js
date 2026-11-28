@@ -12,9 +12,11 @@ import { getDb } from "@/lib/mongodb";
 //   MONGODB_URI     for saving    connection string from MongoDB Atlas (see src/lib/mongodb.js)
 //   RESEND_API_KEY  for emailing  API key from resend.com → API Keys
 //   CONTACT_TO      optional      where emails go (default: site.email)
-//   CONTACT_FROM    optional      sender, e.g. "Portfolio <hello@gauravmahavar.in>" once your domain is
-//                                 verified in Resend. Until then the default test sender only delivers to
-//                                 the email address your Resend account was created with.
+//   CONTACT_FROM    optional      sender (default: "Portfolio <hello@gauravmahavar.in>"). Resend only sends
+//                                 from it once gauravmahavar.in is verified under Resend → Domains; until then
+//                                 sending fails (the lead is still saved in MongoDB). To test before that, set
+//                                 CONTACT_FROM="Portfolio <onboarding@resend.dev>", which only delivers to the
+//                                 email address your Resend account was created with.
 //
 // Leads are stored in the "leads" collection, one document per message:
 //   { name, email, topic, message, consent: { text, at, atIST }, status: "new", notes: [], source,
@@ -23,7 +25,7 @@ import { getDb } from "@/lib/mongodb";
 //
 // Server functions can be called by anyone with a POST request, so everything is re-checked here.
 
-const TOPICS = ["a website", "a web app", "a desktop app", "something else"];
+const TOPICS = ["a website", "a web app", "a desktop app", "a redesign", "something else"];
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ponytail: in-memory limit per IP, resets on restart and isn't shared between server instances;
@@ -31,14 +33,11 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const recent = new Map();
 const LIMIT = 3; // messages
 const WINDOW = 10 * 60 * 1000; // per 10 minutes
+const LIMITED = process.env.NODE_ENV === "production"; // no limit while testing locally
 
-function tooMany(ip) {
-  const now = Date.now();
-  const hits = (recent.get(ip) ?? []).filter((t) => now - t < WINDOW);
-  hits.push(now);
-  recent.set(ip, hits);
-  return hits.length > LIMIT;
-}
+// Messages this IP sent in the last 10 minutes. Only successful sends are recorded, so a failed
+// attempt never uses up a slot and "Try again" keeps working.
+const sentRecently = (ip, now) => (recent.get(ip) ?? []).filter((t) => now - t < WINDOW);
 
 // "26 Nov 2026, 3:45 pm IST". MongoDB always stores dates in UTC, so leads also keep this readable India time.
 const ist = (date) =>
@@ -68,7 +67,7 @@ async function emailLead({ name, email, topic, message, createdAt }) {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: process.env.CONTACT_FROM || "Portfolio <onboarding@resend.dev>",
+      from: process.env.CONTACT_FROM || "Portfolio <hello@gauravmahavar.in>",
       to: [process.env.CONTACT_TO || site.email],
       reply_to: email, // hit Reply in your inbox to answer them directly
       subject: `Portfolio: ${topic} – ${name}`,
@@ -96,9 +95,12 @@ export async function sendMessage(input) {
   if (input?.consent !== true) return { ok: false, error: "Please tick the consent box." };
 
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0].trim() || "local";
-  if (tooMany(ip)) return { ok: false, error: "Too many messages. Please try again in a few minutes, or email me directly." };
-
   const createdAt = new Date();
+  const now = createdAt.getTime();
+  if (LIMITED && sentRecently(ip, now).length >= LIMIT) {
+    return { ok: false, error: "Too many messages. Please try again in a few minutes, or email me directly." };
+  }
+
   const lead = {
     name,
     email,
@@ -109,7 +111,10 @@ export async function sendMessage(input) {
     createdAtIST: ist(createdAt), // the same moment, readable in India time
   };
   const [saved, emailed] = await Promise.all([saveLead(lead), emailLead(lead)]);
-  if (saved || emailed) return { ok: true };
+  if (saved || emailed) {
+    recent.set(ip, [...sentRecently(ip, now), now]);
+    return { ok: true };
+  }
 
   if (!process.env.MONGODB_URI && !process.env.RESEND_API_KEY) {
     console.error("sendMessage: neither MONGODB_URI nor RESEND_API_KEY is set");

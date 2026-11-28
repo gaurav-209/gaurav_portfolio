@@ -11,7 +11,7 @@ import { FaGithub, FaLinkedin } from "react-icons/fa";
 
 const linkPill =
   "ui-chip gap-2 bg-[var(--color-base-100)] px-3.5 py-2 text-sm";
-const topics = ["a website", "a web app", "a desktop app", "something else"];
+const topics = ["a website", "a web app", "a desktop app", "a redesign", "something else"];
 const MIN_MESSAGE = 10;
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
 

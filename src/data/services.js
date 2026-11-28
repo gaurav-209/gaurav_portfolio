@@ -1,5 +1,5 @@
 // What clients can hire me for. Each service points at projects that prove it (slugs from data/projects.js)
-// and at the contact-form topic it should pre-select ("a website" | "a web app" | "a desktop app" | "something else").
+// and at the contact-form topic it should pre-select ("a website" | "a web app" | "a desktop app" | "a redesign" | "something else").
 export const services = [
   {
     id: "web-apps",
@@ -32,5 +32,13 @@ export const services = [
     points: ["Node.js / Express APIs with JWT sign-in", "MySQL or MongoDB data models", "Third-party and broker API integrations"],
     proof: ["swiftfolios-web", "nextjs-ecommerce"],
     topic: "something else",
+  },
+  {
+    id: "redesign",
+    title: "Review & redesign",
+    summary: "Site or app feeling slow, dated or hard to use? I review it, then redesign or redevelop it, keeping what works.",
+    points: ["A clear review of design, speed, SEO and code", "A modern, mobile-first redesign", "Redevelopment on a current stack, content kept"],
+    proof: ["portfolio", "advocate-website"],
+    topic: "a redesign",
   },
 ];
