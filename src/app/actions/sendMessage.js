@@ -11,7 +11,7 @@ import { getDb } from "@/lib/mongodb";
 // Setup (server environment, e.g. .env.local or the host's env settings):
 //   MONGODB_URI     for saving    connection string from MongoDB Atlas (see src/lib/mongodb.js)
 //   RESEND_API_KEY  for emailing  API key from resend.com → API Keys
-//   CONTACT_TO      optional      where emails go (default: site.email)
+//   CONTACT_TO      optional      where emails go (default: hello@gauravmahavar.in)
 //   CONTACT_FROM    optional      sender (default: "Portfolio <hello@gauravmahavar.in>"). Resend only sends
 //                                 from it once gauravmahavar.in is verified under Resend → Domains; until then
 //                                 sending fails (the lead is still saved in MongoDB). To test before that, set
@@ -68,7 +68,7 @@ async function emailLead({ name, email, topic, message, createdAt }) {
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       from: process.env.CONTACT_FROM || "Portfolio <hello@gauravmahavar.in>",
-      to: [process.env.CONTACT_TO || site.email],
+      to: [process.env.CONTACT_TO || "hello@gauravmahavar.in"],
       reply_to: email, // hit Reply in your inbox to answer them directly
       subject: `Portfolio: ${topic} – ${name}`,
       // Plain text only, so nothing a visitor types can be rendered as HTML in your inbox.
